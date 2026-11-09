@@ -1,0 +1,82 @@
+# One analysis: inputs, species and thresholds. Relative paths are resolved
+# against this file's directory. Any setting can be overridden on the command
+# line with --set key=value, e.g. --set locate.min_support=3
+
+sample: MY_SAMPLE
+
+# One or more FASTQ(.gz) files; raw or already filtered.
+reads:
+  - /path/to/reads.fastq.gz
+
+# Reference genome for THIS case: FASTA, or a prebuilt .mmi. Any species.
+genome: /path/to/genome.fa
+
+# The construct (one sequence) and the table describing its parts.
+construct: construct.fa
+segments: segments.tsv
+
+# Optional GFF3/GTF for gene names. Leave out to report coordinates only.
+annotation: /path/to/annotation.gff3
+
+output: results/MY_SAMPLE
+threads: 24
+
+# Where to keep built genome indexes, so other runs can share them.
+# Defaults to <output>/index.
+mmi_cache: null
+
+# Two tab-separated columns, annotation_contig<TAB>genome_contig, for when the
+# annotation and the genome name their contigs differently. Mismatches are an
+# error, never guessed at.
+contig_map: null
+
+# A file listing the main chromosomes, one per line. Without it they are told
+# apart from scaffolds by length (see locate.non_primary_fraction).
+primary_contigs: null
+
+# Report only breakpoints on primary contigs. Off by default: a real insertion
+# can land on a scaffold or an organelle, and those are flagged, not hidden.
+primary_only: false
+
+# Reads shorter than this are ignored. Replaces a separate filtering step.
+min_read_length: 1000
+
+recall:
+  min_identity: 0.90        # alignment identity against the construct
+  min_anchor_fraction: 0.90 # fraction of an anchor segment a read must cover
+  min_anchor_bp: null       # absolute base count instead, if set
+
+locate:
+  min_genome_block: 100     # shortest genome stretch treated as a block
+  min_construct_block: 50   # shortest construct stretch treated as a block
+  large_insertion: 50       # CIGAR insertion at which a genome alignment is split
+  max_junction_gap: 200     # unclaimed bases still counted as one junction
+  max_unexplained_gap: 2000 # beyond this the blocks are not adjacent at all
+  homology_edge_tolerance: 50 # slack when matching a junction to an arm edge
+  homology_min_flank: 50    # genome overhang that proves an arm is genomic
+  high_mapq: 20             # MAPQ at or above which support is high confidence
+  cluster_window: 50        # breakpoints this close merge into one
+  min_support: 2            # reads needed before a site is high confidence
+  site_distance: 1000       # clusters this close belong to one site
+  target_window: 1000       # slack when deciding on-target against arm loci
+  non_primary_fraction: 0.02 # contig shorter than this x longest is non-primary
+
+structure:
+  complete_fraction: 0.90   # construct coverage counted as a whole copy
+  min_feature_bp: 50        # shortest segment match drawn and counted
+  traversal_tolerance: 100
+
+annotation_options:
+  feature_type: gene        # GFF3/GTF column 3 to read
+  # First attribute present wins. Ensembl uses Name, GTF gene_name, TAIR ID,
+  # bacterial annotation locus_tag.
+  name_attributes: [Name, gene_name, gene, locus_tag, ID]
+
+plot:
+  max_reads: 40             # reads drawn per site figure
+  flank: 3000
+
+detect_anchor:
+  min_identity: 80.0        # percent identity counted as genomic similarity
+  min_hit_length: 100       # shortest such hit
+  min_anchor_length: 500    # shortest region reported as a candidate anchor
