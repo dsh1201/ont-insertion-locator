@@ -17,7 +17,7 @@ by length rather than by naming convention.
 ## Installation
 
 ```bash
-git clone <this repository>
+git clone https://github.com/dsh1201/ont-insertion-locator.git
 cd ont-insertion-locator
 conda env create -f environment.yml      # or: mamba env create -f environment.yml
 conda activate ont-insertion-locator
