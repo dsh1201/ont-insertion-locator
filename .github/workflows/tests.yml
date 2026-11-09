@@ -1,0 +1,39 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up the conda environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          environment-file: environment.yml
+          activate-environment: ont-insertion-locator
+          miniforge-version: latest
+          use-mamba: true
+
+      - name: Install the package
+        run: pip install -e .
+
+      - name: Check the tools are present
+        run: |
+          minimap2 --version
+          samtools --version | head -1
+          blastn -version | head -1
+
+      - name: Run the tests
+        run: pytest -q
+
+      - name: Check the CLI starts
+        run: insertion-locator --help
