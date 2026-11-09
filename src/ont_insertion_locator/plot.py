@@ -84,6 +84,32 @@ def _arrow(ax, y: float, start: int, end: int, strand: str, color: str) -> None:
     )
 
 
+def _place_labels(ax, labels: list[tuple[float, float, str]], span: int) -> None:
+    """Write feature names above the top read, dropping any that would collide.
+
+    Two tiers are tried before a name is dropped, so neighbouring features
+    stay legible instead of printing over each other.
+    """
+    tiers: list[list[tuple[float, float]]] = [[], []]
+    for centre, y, name in sorted(labels):
+        half = len(name) * span * 0.0042
+        start, end = centre - half, centre + half
+        for tier, placed in enumerate(tiers):
+            if any(start < right and left < end for left, right in placed):
+                continue
+            placed.append((start, end))
+            ax.text(
+                centre,
+                y + ROW_HEIGHT * (1.2 + 1.1 * tier),
+                name,
+                ha="center",
+                va="bottom",
+                fontsize=7.5,
+                color=INK_SECOND,
+            )
+            break
+
+
 def plot_site(
     site_id: int,
     rows: list[dict],
@@ -111,12 +137,18 @@ def plot_site(
     figure, (top, bottom) = plt.subplots(
         2,
         1,
-        figsize=(11.5, rows_height + 3.6),
-        gridspec_kw={"height_ratios": [rows_height, 1.15], "hspace": 0.62},
+        figsize=(11.5, rows_height + 3.0),
+        gridspec_kw={
+            "height_ratios": [rows_height, 1.15],
+            # hspace is a fraction of the mean axes height, so it is scaled
+            # back as the read panel grows; otherwise tall figures gape.
+            "hspace": min(0.6, 1.1 / rows_height),
+        },
         facecolor=SURFACE,
     )
 
     used_roles: set[str] = set()
+    labels: list[tuple[float, float, str]] = []
     for index, layout in enumerate(shown):
         y = len(shown) - index
         for block in layout.blocks:
@@ -148,14 +180,8 @@ def plot_site(
             # The palette's lighter slots sit below 3:1 on this surface, so the
             # top row carries visible names as well as the legend.
             if index == 0 and feature["qend"] - feature["qstart"] > 600:
-                top.text(
-                    (feature["qstart"] + feature["qend"]) / 2,
-                    y + ROW_HEIGHT * 1.25,
-                    feature["name"],
-                    ha="center",
-                    va="bottom",
-                    fontsize=7.5,
-                    color=INK_SECOND,
+                labels.append(
+                    ((feature["qstart"] + feature["qend"]) / 2, y, feature["name"])
                 )
         for junction in layout.junctions:
             top.plot(
@@ -180,7 +206,8 @@ def plot_site(
     if shown:
         widest = max(l.length for l in shown)
         top.set_xlim(-widest * 0.01, widest * 1.10)
-        top.set_ylim(0.3, len(shown) + 0.9)
+        top.set_ylim(0.3, len(shown) + 1.1)
+        _place_labels(top, labels, widest)
     top.set_yticks([])
     top.set_xlabel("position along read (bp)", fontsize=9, color=INK_SECOND)
     top.xaxis.grid(True, color=GRID, linewidth=1.0)
@@ -196,11 +223,16 @@ def plot_site(
     if gene:
         distance = primary.get("nearest_distance")
         heading += f"  |  {gene}" + (" (within gene)" if distance == 0 else "")
-    figure.suptitle(
+    # Anchored to the axes, not the figure, so the heading keeps the same
+    # small distance above the legend however tall the read panel grows.
+    top.annotate(
         heading,
-        x=0.012,
-        y=1.015,
+        xy=(0, 1),
+        xycoords="axes fraction",
+        xytext=(0, 44),
+        textcoords="offset points",
         ha="left",
+        va="bottom",
         fontsize=12.5,
         color=INK,
         fontweight="semibold",
