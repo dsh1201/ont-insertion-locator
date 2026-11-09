@@ -177,6 +177,103 @@ vector. The anchor recalls reads from all of them, and `n_reads_with_payload`
 separates sites showing this construct's payload from those that do not. To
 attribute a site to a sibling, run that construct's own sequence and segments.
 
+### Output columns
+
+Genome and construct positions are 1-based. Positions along a read are 0-based
+and always refer to the read as sequenced, whichever strand it aligned to.
+Multiple values in one cell are separated by `;`, except `gene`, which uses `,`.
+
+#### `03.results/breakpoints.tsv`
+
+One row per breakpoint: reads whose junctions fall within
+`locate.cluster_window` of each other, on the same side of the insertion.
+
+| Column | Meaning |
+|---|---|
+| `site_id` | Insertion site; both ends of one insertion share it |
+| `breakpoint_id` | This breakpoint; links to `read_junctions.tsv` and `read_structure.tsv` |
+| `sample` | Sample name from the run file |
+| `contig` | Reference contig |
+| `pos` | Median position across supporting reads. With `genome_side` `left` it is the last genomic base before the insertion; with `right`, the first genomic base after it |
+| `pos_min`, `pos_max` | Lowest and highest position among supporting reads |
+| `genome_side` | Which side of the insertion this genome sequence lies on, in reference coordinates: `left` or `right` |
+| `construct_end` | Which end of the aligned construct stretch meets the genome: `5'` (its lowest construct coordinate) or `3'` (its highest). Most common value |
+| `construct_pos` | Median construct position at the junction |
+| `orientation` | `same` or `opposite`: whether the genome and construct alignments run in the same direction along the read. Most common value |
+| `junction_type` | `direct`, `homology_arm` (the junction sits at a homology arm) or `gapped` (unclaimed sequence at the junction). Most common value |
+| `n_reads` | Reads supporting this breakpoint |
+| `n_reads_with_payload` | How many of those reads carry this construct's payload |
+| `n_high_mapq` | Supporting reads with MAPQ at or above `locate.high_mapq` |
+| `median_mapq` | Median genome MAPQ of supporting reads |
+| `max_candidate_positions` | The most genome placements any supporting read has at this junction; 1 means unique |
+| `median_read_gap` | Median bases between the genome and construct stretches on the read: 0 means adjacent, positive means sequence neither reference claimed, negative means overlap |
+| `contig_length` | Contig length in bases |
+| `contig_class` | `primary` or `non_primary`, from `primary_contigs` if given, otherwise from `locate.non_primary_fraction` |
+| `target_status` | `on_target` or `off_target`. Blank when the construct declares no homology arms or they could not be placed on this genome |
+| `gene` | Genes containing `pos`. Blank when there are none or no annotation was given |
+| `nearest_gene` | A gene containing `pos`, otherwise the closest gene on the contig |
+| `nearest_distance` | Bases to `nearest_gene`; 0 when `pos` is inside it |
+| `confidence` | `high` when the row has no flags, otherwise `low` |
+| `flags` | Any of the flags in the table above. `gapped_junction` appears when at least one supporting read is gapped, so it can accompany a `junction_type` that is not `gapped` |
+
+#### `03.results/read_junctions.tsv`
+
+One row per junction per read: the evidence behind each breakpoint.
+`contig`, `pos`, `genome_side`, `construct_end`, `construct_pos`, `orientation`
+and `junction_type` mean the same as above, for this single read.
+
+| Column | Meaning |
+|---|---|
+| `site_id`, `breakpoint_id` | The site and breakpoint this junction was assigned to |
+| `read` | Read name |
+| `genome_strand` | Strand of the genome alignment, `+` or `-` |
+| `mapq` | MAPQ of the genome alignment |
+| `candidate_positions` | How many genome placements this stretch of the read has; 1 means unique |
+| `construct_strand` | Strand of the construct alignment, `+` or `-` |
+| `read_position` | Position on the read where the left-hand stretch ends |
+| `read_gap` | Bases between the two stretches on the read, with the same sign convention as `median_read_gap` |
+| `gap_explained` | `arm` when the gap matches the length of the homology arm at this edge, so it counts as that arm left unaligned. Otherwise blank |
+
+#### `03.results/read_structure.tsv`
+
+One row per recalled read, including reads with no junction.
+
+| Column | Meaning |
+|---|---|
+| `read` | Read name |
+| `sample` | Sample name from the run file |
+| `read_length` | Read length in bases |
+| `site_id`, `breakpoint_ids` | Sites and breakpoints this read supports; blank if none |
+| `spans_insertion` | `yes` when the read shows genome, construct, then genome again; otherwise `no` |
+| `n_units` | Copies as a decimal: construct bases covered between the arms, divided by the length between the arms |
+| `n_units_text` | Copies as reported: `N` exact, `>=N` lower bound, or `partial` for less than one whole unit. A unit counts as whole at `structure.complete_fraction` |
+| `unit_bp` | Construct bases covered between the arms |
+| `has_payload` | `yes` when the payload segment is on this read |
+| `arrangement` | `single`, `head_to_tail` or `inverted` |
+| `feature_string` | What the read shows, in read order: `[genome]`, or a segment name with its strand, such as `payload+` |
+| `flags` | `partial_read` (does not span the insertion), `endogenous_match_only` (every construct match on the read was assigned to the genome), `no_construct_block` (no stretch assigned to the construct) |
+
+#### `01.recall/anchor_hits.tsv`
+
+One row per alignment that passed the recall thresholds for an anchor.
+
+| Column | Meaning |
+|---|---|
+| `read`, `read_length` | Read name and length |
+| `anchor` | Anchor segment name |
+| `anchor_bp` | Anchor bases covered by this alignment |
+| `identity` | Alignment identity against the construct, 0 to 1 |
+| `strand` | Strand of the alignment to the construct, `+` or `-` |
+| `read_start`, `read_end` | Aligned interval on the read; `read_end` is exclusive |
+
+#### Run records
+
+| File | Contents |
+|---|---|
+| `01.recall/summary.json` | `reads_scanned` (all reads examined), `reads_with_construct_hit` (aligned anywhere on the construct), `reads_below_min_length` (of those, shorter than `min_read_length`), `reads_recalled` (kept) |
+| `01.recall/inputs.json`, `02.align/inputs.json` | The inputs that produced that stage's output, used to refuse reuse when they change |
+| `run_config.yaml` | Every setting this run used |
+
 ## Copy number
 
 Copy number is read directly off each read, with no assembly. A read reaching
