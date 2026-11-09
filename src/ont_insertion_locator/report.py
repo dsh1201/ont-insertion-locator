@@ -122,6 +122,7 @@ def build_report(
                 "orientation",
                 "junction_type",
                 "n_reads",
+                "n_reads_with_payload",
                 "median_mapq",
                 "contig_class",
                 "target_status",

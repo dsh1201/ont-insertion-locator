@@ -27,6 +27,7 @@ BREAKPOINT_COLUMNS = [
     "orientation",
     "junction_type",
     "n_reads",
+    "n_reads_with_payload",
     "n_high_mapq",
     "median_mapq",
     "max_candidate_positions",
@@ -131,6 +132,7 @@ def summarise(
     contig_class: dict[str, str],
     annotation: Annotation | None,
     arm_loci: list | None = None,
+    with_payload: set[str] | None = None,
 ) -> list[dict]:
     """One row per breakpoint cluster, with support, flags and annotation."""
     options = config["locate"]
@@ -158,6 +160,12 @@ def summarise(
             flags.append("non_primary_contig")
         if any(row["junction_type"] == "gapped" for row in cluster_rows):
             flags.append("gapped_junction")
+        payload_here = len(reads & (with_payload or set()))
+        has_payload_segment = any(s.role == "payload" for s in construct.segments)
+        if has_payload_segment and with_payload is not None and payload_here == 0:
+            # Vector backbone without this construct's payload: another
+            # construct sharing the backbone, not this one's insertion.
+            flags.append("anchor_only")
 
         row = {
             "site_id": renumber[site],
@@ -175,6 +183,7 @@ def summarise(
             "orientation": _majority([r["orientation"] for r in cluster_rows]),
             "junction_type": _majority([r["junction_type"] for r in cluster_rows]),
             "n_reads": len(reads),
+            "n_reads_with_payload": payload_here if with_payload is not None else "",
             "n_high_mapq": len(high),
             "median_mapq": int(statistics.median(mapqs)),
             "max_candidate_positions": candidates,

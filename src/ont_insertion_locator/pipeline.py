@@ -17,7 +17,7 @@ from .plot import plot_overview, plot_site
 from .recall import run_recall
 from .report import build_report
 from .sites import BREAKPOINT_COLUMNS, cluster, group_into_sites, label_junctions, summarise
-from .structure import READ_COLUMNS, describe_reads
+from .structure import READ_COLUMNS, describe_reads, payload_reads
 from .util import log, read_tsv, tool_version, write_tsv
 from .validate import validate_inputs
 
@@ -64,6 +64,7 @@ def stage_locate(
     contigs, genome_by_read = load_bam(paths["align"] / GENOME_BAM)
     _, construct_by_read = load_bam(paths["align"] / CONSTRUCT_BAM)
     layouts = layouts_for_reads(genome_by_read, construct_by_read, construct, config)
+    with_payload = payload_reads(layouts)
 
     junctions = [j for layout in layouts for j in layout.junctions]
     if config["primary_only"]:
@@ -81,6 +82,7 @@ def stage_locate(
         context["contig_class"],
         context["annotation"],
         arm_loci,
+        with_payload,
     )
     junction_rows = label_junctions(clusters, breakpoints)
 

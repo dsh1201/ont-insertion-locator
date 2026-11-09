@@ -22,6 +22,7 @@ READ_COLUMNS = [
     "n_units",
     "n_units_text",
     "unit_bp",
+    "has_payload",
     "arrangement",
     "feature_string",
     "flags",
@@ -72,6 +73,19 @@ def copy_number(layout: Layout, construct: Construct, config: dict) -> tuple[flo
     return covered / unit if unit else 0.0, covered
 
 
+def _has_payload(layout: Layout) -> bool:
+    """Whether this read carries payload sequence, not just the vector anchor.
+
+    Vector backbone is often shared between the constructs of one project, so
+    anchor-only reads mark a different construct that shares that backbone.
+    """
+    return any(f["kept"] and f["role"] == "payload" for f in layout.features)
+
+
+def payload_reads(layouts: list[Layout]) -> set[str]:
+    return {layout.read for layout in layouts if _has_payload(layout)}
+
+
 def spans_insertion(layout: Layout) -> bool:
     """True when genome, construct and genome appear in that order on the read."""
     kinds = [b.kind for b in layout.blocks]
@@ -96,6 +110,10 @@ def describe_read(
     rounded = round(copies, 2)
     units = int(copies + (1 - options["complete_fraction"]))
 
+    # Less than one whole unit present: the read carries part of the
+    # construct, so "0 copies" would misread as "nothing here".
+    text = "partial" if units < 1 else (f"{units}" if spanned else f">={units}")
+
     flags = []
     if not spanned:
         flags.append("partial_read")
@@ -115,8 +133,9 @@ def describe_read(
         ),
         "spans_insertion": "yes" if spanned else "no",
         "n_units": rounded,
-        "n_units_text": f"{units}" if spanned else f">={max(units, 1)}",
+        "n_units_text": text,
         "unit_bp": covered,
+        "has_payload": "yes" if _has_payload(layout) else "no",
         "arrangement": arrangement(layout, copies),
         "feature_string": feature_string(layout),
         "flags": ";".join(flags),

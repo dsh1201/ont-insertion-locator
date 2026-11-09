@@ -162,13 +162,19 @@ Nothing is discarded quietly. Each of these is reported and flagged instead:
 | `multi_mapping` | The supporting read could sit in several places |
 | `non_primary_contig` | On a scaffold or organelle contig, not a main chromosome |
 | `gapped_junction` | Sequence neither reference claimed lies at the junction, so the position is uncertain by that much |
+| `anchor_only` | The vector anchor is there but none of this construct's payload, so the site belongs to another construct sharing the same backbone |
+
+That last one matters whenever a project builds several constructs on one
+vector. The anchor recalls reads from all of them, and `n_reads_with_payload`
+separates this construct's own insertions from its siblings'.
 
 ## Copy number
 
 Copy number is read directly off each read, with no assembly. A read reaching
 genome on both sides of the insertion gives an exact count; one that runs off
-the end gives a lower bound, written `>=N`. A tandem array longer than the read
-cannot be resolved, and is reported as a lower bound rather than guessed at.
+the end gives a lower bound, written `>=N`; a read carrying less than one whole
+unit is `partial`. A tandem array longer than the read cannot be resolved, and
+is reported as a lower bound rather than guessed at.
 `arrangement` says whether the copies run `head_to_tail` or include an
 `inverted` one.
 

@@ -127,6 +127,22 @@ class TestHumanLike:
         rows = found_near(out["breakpoints"], random_site["contig"], random_site["pos"])
         assert all(r["target_status"] == "off_target" for r in rows)
 
+    def test_backbone_only_site_is_flagged_and_not_counted_as_payload(self, result):
+        """A site with the shared vector but none of this construct's payload."""
+        case, out = result
+        site = next(s for s in case.sites if s["backbone_only"])
+        rows = found_near(out["breakpoints"], site["contig"], site["pos"])
+        assert rows, "the backbone-only integration was not found at all"
+        assert all("anchor_only" in r["flags"] for r in rows)
+        assert all(int(r["n_reads_with_payload"]) == 0 for r in rows)
+
+    def test_payload_site_is_not_flagged_anchor_only(self, result):
+        case, out = result
+        site = next(s for s in case.sites if s["on_target"])
+        rows = found_near(out["breakpoints"], site["contig"], site["pos"])
+        assert all("anchor_only" not in r["flags"] for r in rows)
+        assert any(int(r["n_reads_with_payload"]) > 0 for r in rows)
+
     def test_genes_are_annotated_from_the_gff3(self, result):
         _, out = result
         assert any(r["gene"] or r["nearest_gene"] for r in out["breakpoints"])

@@ -149,10 +149,18 @@ def build_case(
         on_target = spec.get("on_target", False)
         inverted = spec.get("inverted", False)
 
-        units = []
-        for copy in range(copies):
-            unit = cassette if on_target else construct
-            units.append(revcomp(unit) if inverted and copy == 1 else unit)
+        # backbone_only models another construct of the same project sharing
+        # this vector: the anchor integrates, this construct's payload does not.
+        if spec.get("backbone_only"):
+            unit = arm5 + anchor_sequence + random_sequence(rng, payload) + arm3
+        elif on_target:
+            unit = cassette
+        else:
+            unit = construct
+        units = [
+            revcomp(unit) if inverted and copy == 1 else unit
+            for copy in range(copies)
+        ]
         insert = "".join(units)
 
         for n in range(spec.get("reads", 4)):
@@ -173,6 +181,7 @@ def build_case(
                 "copies": copies,
                 "on_target": on_target,
                 "inverted": inverted,
+                "backbone_only": bool(spec.get("backbone_only")),
                 "expected_reads": spec.get("reads", 4),
             }
         )
@@ -213,7 +222,8 @@ def build_case(
 
 
 def human_like(directory: Path) -> Case:
-    """Ensembl-style names: one on-target knock-in, one off-target tandem pair."""
+    """Ensembl-style names: an on-target knock-in, an off-target tandem pair,
+    and a site carrying only the shared vector backbone."""
     return build_case(
         directory,
         name="humanlike",
@@ -222,6 +232,13 @@ def human_like(directory: Path) -> Case:
         insertions=[
             {"contig": "1", "pos": 20000, "copies": 1, "reads": 5, "on_target": True},
             {"contig": "2", "pos": 15000, "copies": 2, "reads": 4},
+            {
+                "contig": "2",
+                "pos": 30000,
+                "copies": 1,
+                "reads": 4,
+                "backbone_only": True,
+            },
         ],
         seed=11,
     )
