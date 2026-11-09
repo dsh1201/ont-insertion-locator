@@ -221,7 +221,7 @@ def build_layout(
         gap = junction["read_gap"]
         if abs(gap) <= options["max_junction_gap"] or junction["gap_explained"]:
             layout.junctions.append(junction)
-        elif gap <= options["max_unexplained_gap"]:
+        else:
             # Sequence neither reference claimed lies between the two blocks,
             # so the breakpoint is uncertain by that much; say so rather than
             # drop the junction.

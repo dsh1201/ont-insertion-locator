@@ -97,7 +97,8 @@ def locate_arms(construct: Construct, index: str, threads: int) -> list[ArmLocus
         log(f"Homology arm location(s) on the genome: {places}")
     else:
         warn(
-            "The homology arms do not match this genome, so every site will be "
-            "reported as off-target. Check that the arms belong to this reference."
+            "The homology arms do not match this genome, so on/off-target cannot "
+            "be judged and target_status is left blank. Check that the arms "
+            "belong to this reference."
         )
     return loci

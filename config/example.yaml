@@ -34,10 +34,6 @@ contig_map: null
 # apart from scaffolds by length (see locate.non_primary_fraction).
 primary_contigs: null
 
-# Report only breakpoints on primary contigs. Off by default: a real insertion
-# can land on a scaffold or an organelle, and those are flagged, not hidden.
-primary_only: false
-
 # Reads shorter than this are ignored. Replaces a separate filtering step.
 min_read_length: 1000
 
@@ -51,7 +47,6 @@ locate:
   min_construct_block: 50   # shortest construct stretch treated as a block
   large_insertion: 50       # CIGAR insertion at which a genome alignment is split
   max_junction_gap: 200     # unclaimed bases still counted as one junction
-  max_unexplained_gap: 2000 # beyond this the blocks are not adjacent at all
   homology_edge_tolerance: 50 # slack when matching a junction to an arm edge
   homology_min_flank: 50    # genome overhang that proves an arm is genomic
   high_mapq: 20             # MAPQ at or above which support is high confidence

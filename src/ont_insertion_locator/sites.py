@@ -133,6 +133,7 @@ def summarise(
     annotation: Annotation | None,
     arm_loci: list | None = None,
     with_payload: set[str] | None = None,
+    past_payload: set[str] | None = None,
 ) -> list[dict]:
     """One row per breakpoint cluster, with support, flags and annotation."""
     options = config["locate"]
@@ -163,9 +164,11 @@ def summarise(
         payload_here = len(reads & (with_payload or set()))
         has_payload_segment = any(s.role == "payload" for s in construct.segments)
         if has_payload_segment and with_payload is not None and payload_here == 0:
-            # Vector backbone without this construct's payload: another
-            # construct sharing the backbone, not this one's insertion.
-            flags.append("anchor_only")
+            # Only a read that carries on past where the payload belongs is
+            # evidence it is missing; reads that end first leave it unknown.
+            flags.append(
+                "anchor_only" if reads & (past_payload or set()) else "payload_not_reached"
+            )
 
         row = {
             "site_id": renumber[site],

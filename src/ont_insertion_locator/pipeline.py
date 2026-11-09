@@ -14,14 +14,16 @@ from .construct import Construct
 from .genome import genome_index
 from .junctions import JUNCTION_COLUMNS, layouts_for_reads
 from .plot import plot_overview, plot_site
+from .provenance import align_inputs, recall_inputs, record_inputs, refuse_if_changed
 from .recall import run_recall
 from .report import build_report
 from .sites import BREAKPOINT_COLUMNS, cluster, group_into_sites, label_junctions, summarise
-from .structure import READ_COLUMNS, describe_reads, payload_reads
+from .structure import READ_COLUMNS, describe_reads, payload_reads, reads_past_payload
 from .util import log, read_tsv, tool_version, write_tsv
 from .validate import validate_inputs
 
 STAGES = ("recall", "locate", "structure", "plot", "report")
+DOWNSTREAM = STAGES[1:]
 
 
 def _paths(config: dict) -> dict[str, Path]:
@@ -46,6 +48,7 @@ def stage_recall(config: dict, construct: Construct, paths: dict, force: bool) -
         log("Recall: reusing existing recalled reads (pass --force to redo)")
     else:
         run_recall(config, construct, paths["recall"])
+        record_inputs(paths["recall"], recall_inputs(config))
     return reads
 
 
@@ -59,6 +62,7 @@ def stage_locate(
         log("Locate: reusing existing alignments")
     else:
         align_recalled(config, index, reads, paths["align"])
+        record_inputs(paths["align"], align_inputs(config))
     arm_loci = locate_arms(construct, index, config["threads"])
 
     contigs, genome_by_read = load_bam(paths["align"] / GENOME_BAM)
@@ -67,10 +71,6 @@ def stage_locate(
     with_payload = payload_reads(layouts)
 
     junctions = [j for layout in layouts for j in layout.junctions]
-    if config["primary_only"]:
-        junctions = [
-            j for j in junctions if context["contig_class"].get(j["contig"]) == "primary"
-        ]
     clusters = cluster(junctions, config["locate"]["cluster_window"])
     site_ids = group_into_sites(clusters, config["locate"]["site_distance"])
     breakpoints = summarise(
@@ -83,6 +83,7 @@ def stage_locate(
         context["annotation"],
         arm_loci,
         with_payload,
+        reads_past_payload(layouts, construct),
     )
     junction_rows = label_junctions(clusters, breakpoints)
 
@@ -170,6 +171,16 @@ def run_pipeline(config: dict, stages: tuple[str, ...], force: bool) -> dict:
     paths = _paths(config)
     paths["out"].mkdir(parents=True, exist_ok=True)
     context = validate_inputs(config)
+    # Before run_config.yaml is rewritten: a refused run must leave the record
+    # of what produced the existing results as it was.
+    if not force and (paths["recall"] / "reads.fastq.gz").exists():
+        refuse_if_changed(paths["recall"], recall_inputs(config))
+    if (
+        not force
+        and any(stage in stages for stage in DOWNSTREAM)
+        and (paths["align"] / GENOME_BAM).exists()
+    ):
+        refuse_if_changed(paths["align"], align_inputs(config))
     (paths["out"] / "run_config.yaml").write_text(
         yaml.safe_dump(config, sort_keys=False, allow_unicode=True), encoding="utf8"
     )
@@ -179,8 +190,7 @@ def run_pipeline(config: dict, stages: tuple[str, ...], force: bool) -> dict:
     # A later stage needs the read layouts, which live in memory rather than on
     # disk, so they are rebuilt from the cached alignments. That is cheap: the
     # costly pass over the full FASTQ has already been reused above.
-    downstream = ("locate", "structure", "plot", "report")
-    if not any(stage in stages for stage in downstream):
+    if not any(stage in stages for stage in DOWNSTREAM):
         return {"paths": paths}
 
     breakpoints, junction_rows, layouts = stage_locate(

@@ -17,3 +17,17 @@ results/
 *.mmi
 *.fai
 run_config.yaml
+
+# Case inputs: construct sequences, annotation and per-case run files.
+*.fa
+*.fasta
+*.fna
+*.gff
+*.gff3
+*.gtf
+*segments*.tsv
+*.yaml
+*.yml
+!config/example.yaml
+!environment.yml
+!.github/workflows/*.yml

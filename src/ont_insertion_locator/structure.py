@@ -86,6 +86,32 @@ def payload_reads(layouts: list[Layout]) -> set[str]:
     return {layout.read for layout in layouts if _has_payload(layout)}
 
 
+def _continues_past_payload(layout: Layout, construct: Construct) -> bool:
+    """Whether the read has enough sequence to have covered the whole payload.
+
+    Projected from each construct alignment along the read. A read that ends
+    first says nothing about the payload; one that carries on without it does.
+    """
+    payload = [s for s in construct.segments if s.role == "payload"]
+    if not payload:
+        return False
+    lo, hi = min(s.start for s in payload), max(s.end for s in payload)
+    for block in layout.construct_blocks:
+        aln = block.aln
+        after = layout.length - aln.qend
+        before = aln.qstart
+        ahead, behind = (after, before) if aln.strand == "+" else (before, after)
+        if 0 < hi - aln.rend <= ahead or 0 < aln.rstart - lo <= behind:
+            return True
+    return False
+
+
+def reads_past_payload(layouts: list[Layout], construct: Construct) -> set[str]:
+    return {
+        layout.read for layout in layouts if _continues_past_payload(layout, construct)
+    }
+
+
 def spans_insertion(layout: Layout) -> bool:
     """True when genome, construct and genome appear in that order on the read."""
     kinds = [b.kind for b in layout.blocks]

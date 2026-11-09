@@ -8,7 +8,6 @@ version = "0.1.0"
 description = "Locate insertion breakpoints and resolve insertion structure from ONT reads"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
 dependencies = ["pyyaml>=6", "matplotlib>=3.7"]
 
 [project.optional-dependencies]

@@ -107,6 +107,13 @@ Stages run in order and each writes its own output, so a rerun picks up where
 it left off; `--force` recomputes. This matters because the first stage is the
 only one that reads the whole FASTQ.
 
+Reuse is checked against the inputs. If the reads, construct, segment table,
+genome, `min_read_length` or a `recall.*` setting differ from those that made
+the cached reads or alignments, the run stops and names what changed; pass
+`--force` or use another output directory. The FASTQ and genome are compared by
+name and size, so moving them does not force a rescan. `locate.*` and other
+later settings need no `--force`, since breakpoints are rebuilt on every run.
+
 | Stage | What it does |
 |---|---|
 | `recall` | One pass of minimap2 over every read, keeping those carrying the anchor |
@@ -143,8 +150,8 @@ shape of an arm junction, at a locus the arms do not come from, is off-target.
 results/MY_SAMPLE/
   MY_SAMPLE.insertion_report.html   single-file report, figures embedded
   run_config.yaml                   the settings this run used
-  01.recall/   reads.fastq.gz, anchor_hits.tsv, summary.json
-  02.align/    genome.bam, construct.bam (+ .bai)
+  01.recall/   reads.fastq.gz, anchor_hits.tsv, summary.json, inputs.json
+  02.align/    genome.bam, construct.bam (+ .bai), inputs.json
   03.results/  breakpoints.tsv, read_junctions.tsv, read_structure.tsv
   04.figures/  sites_overview.png, site_<n>.png
 ```
@@ -161,12 +168,14 @@ Nothing is discarded quietly. Each of these is reported and flagged instead:
 | `low_mapq` | No supporting read reaches `locate.high_mapq` |
 | `multi_mapping` | The supporting read could sit in several places |
 | `non_primary_contig` | On a scaffold or organelle contig, not a main chromosome |
-| `gapped_junction` | Sequence neither reference claimed lies at the junction, so the position is uncertain by that much |
-| `anchor_only` | The vector anchor is there but none of this construct's payload, so the site belongs to another construct sharing the same backbone |
+| `gapped_junction` | Sequence neither reference claimed lies at the junction, so the position is uncertain by that much (`median_read_gap`); there is no size limit, however wide it is |
+| `anchor_only` | No read shows this construct's payload, and at least one continues past where it belongs: another construct sharing the backbone, or a truncated integration of this one |
+| `payload_not_reached` | No read shows the payload, but every read ended before reaching it, so its presence is unknown |
 
-That last one matters whenever a project builds several constructs on one
+`anchor_only` matters whenever a project builds several constructs on one
 vector. The anchor recalls reads from all of them, and `n_reads_with_payload`
-separates this construct's own insertions from its siblings'.
+separates sites showing this construct's payload from those that do not. To
+attribute a site to a sibling, run that construct's own sequence and segments.
 
 ## Copy number
 

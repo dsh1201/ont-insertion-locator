@@ -13,7 +13,7 @@ from pathlib import Path
 
 from .construct import read_single_sequence
 from .genome import is_index
-from .util import PipelineError, log, warn, write_tsv
+from .util import PipelineError, log, require_tools, warn, write_tsv
 
 SEGMENT_COLUMNS = ["name", "start", "end", "role", "anchor"]
 
@@ -128,6 +128,7 @@ def draft_segments(
 
 def run_detect_anchor(config: dict, out_path: Path) -> list[dict]:
     """Write a draft segment table for the user to review and edit."""
+    require_tools("blastn")
     genome = config["genome"]
     if is_index(genome):
         raise PipelineError(

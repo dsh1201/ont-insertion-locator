@@ -8,7 +8,7 @@ from typing import Any
 
 import yaml
 
-from .util import PipelineError
+from .util import PipelineError, warn
 
 DEFAULTS: dict[str, Any] = {
     "sample": None,
@@ -22,7 +22,6 @@ DEFAULTS: dict[str, Any] = {
     "mmi_cache": None,
     "contig_map": None,
     "primary_contigs": None,
-    "primary_only": False,
     "min_read_length": 1000,
     "recall": {
         "min_identity": 0.90,
@@ -34,7 +33,6 @@ DEFAULTS: dict[str, Any] = {
         "min_construct_block": 50,
         "large_insertion": 50,
         "max_junction_gap": 200,
-        "max_unexplained_gap": 2000,
         "homology_edge_tolerance": 50,
         "homology_min_flank": 50,
         "high_mapq": 20,
@@ -76,10 +74,20 @@ PATH_KEYS = (
 )
 RUN_REQUIRED = ("sample", "reads", "genome", "construct", "segments", "output")
 
+# Settings older run files may still carry, so a case stays rerunnable from its
+# own file. Each maps to why it no longer has any effect.
+RETIRED = {
+    "primary_only": "breakpoints on non-primary contigs are always reported and flagged",
+    "locate.max_unexplained_gap": "every junction is now reported, flagged gapped_junction",
+}
+
 
 def _merge(base: dict, extra: dict, prefix: str = "") -> None:
     for key, value in extra.items():
         name = f"{prefix}{key}"
+        if name in RETIRED:
+            warn(f"Ignoring retired setting {name}: {RETIRED[name]}")
+            continue
         if key not in base:
             raise PipelineError(f"Unknown configuration key: {name}")
         if isinstance(base[key], dict):

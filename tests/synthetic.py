@@ -119,6 +119,7 @@ def build_case(
     payload: int = 1400,
     error_rate: float = 0.06,
     extra_config: dict | None = None,
+    foreign_arms: bool = False,
 ) -> Case:
     """Write one synthetic case to `directory` and return its expected answers.
 
@@ -135,6 +136,8 @@ def build_case(
     arm_contig, arm_position = arm_locus
     arm5 = genome[arm_contig][arm_position - arm : arm_position]
     arm3 = genome[arm_contig][arm_position : arm_position + arm]
+    if foreign_arms:
+        arm5, arm3 = random_sequence(rng, arm), random_sequence(rng, arm)
     anchor_sequence = random_sequence(rng, anchor)
     payload_sequence = random_sequence(rng, payload)
     cassette = anchor_sequence + payload_sequence
@@ -162,12 +165,18 @@ def build_case(
             for copy in range(copies)
         ]
         insert = "".join(units)
+        # Filler: sequence neither the genome nor the construct can claim,
+        # sitting between the left flank and the construct.
+        insert = random_sequence(rng, spec.get("unclaimed_left", 0)) + insert
 
         for n in range(spec.get("reads", 4)):
             flank = rng.randint(2600, 4200)
             left = genome[contig][max(0, position - flank) : position]
             right = genome[contig][position : position + flank]
             template = left + insert + right
+            if spec.get("stops_before_payload"):
+                # Long enough to carry the anchor, but the read ends there.
+                template = left + arm5 + anchor_sequence
             if rng.random() < 0.5:
                 template = revcomp(template)
             reads.append(
