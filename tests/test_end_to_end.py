@@ -6,7 +6,9 @@ tandem array, so they assert the numbers rather than only that it ran.
 
 from __future__ import annotations
 
+import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -315,6 +317,62 @@ def test_run_without_annotation_still_works(tmp_path):
     rows = read_tsv(output / "03.results" / "breakpoints.tsv")
     assert rows
     assert all(row["gene"] == "" for row in rows)
+
+
+def _index_beside(genome: Path, name: str, *preset: str) -> Path:
+    """Build a minimap2 index next to the genome, as a user would keep one."""
+    index = genome.parent / name
+    subprocess.run(
+        ["minimap2", *preset, "-d", str(index), str(genome)],
+        check=True,
+        capture_output=True,
+    )
+    return index
+
+
+def _case_with_run_file(tmp_path: Path):
+    case = human_like(tmp_path / "case")
+    output = tmp_path / "out"
+    path = tmp_path / "case.yaml"
+    path.write_text(yaml.safe_dump(config_for(case, output)))
+    return case, output, path
+
+
+@needs_tools
+@pytest.mark.parametrize("name", ["genome.mmi", "genome.fa.mmi"])
+def test_index_kept_beside_the_genome_is_used_instead_of_rebuilt(
+    tmp_path, capsys, name
+):
+    case, output, path = _case_with_run_file(tmp_path)
+    index = _index_beside(case.genome, name, "-x", "map-ont")
+
+    assert main(["run", "-c", str(path)]) == 0
+    assert not (output / "index").exists()
+    assert str(index) in capsys.readouterr().err
+    assert found_near(read_tsv(output / "03.results" / "breakpoints.tsv"), "2", 15000)
+
+
+@needs_tools
+def test_index_built_for_another_preset_is_not_used(tmp_path, capsys):
+    case, output, path = _case_with_run_file(tmp_path)
+    _index_beside(case.genome, "genome.mmi", "-x", "sr")
+
+    assert main(["run", "-c", str(path)]) == 0
+    assert list((output / "index").glob("*.mmi"))
+    error = capsys.readouterr().err
+    assert "genome.mmi" in error and "k=21" in error
+
+
+@needs_tools
+def test_index_older_than_the_genome_is_not_used(tmp_path, capsys):
+    case, output, path = _case_with_run_file(tmp_path)
+    index = _index_beside(case.genome, "genome.mmi", "-x", "map-ont")
+    stamp = case.genome.stat().st_mtime
+    os.utime(index, (stamp - 3600, stamp - 3600))
+
+    assert main(["run", "-c", str(path)]) == 0
+    assert list((output / "index").glob("*.mmi"))
+    assert "older than" in capsys.readouterr().err
 
 
 @needs_tools

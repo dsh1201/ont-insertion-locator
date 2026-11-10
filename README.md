@@ -42,6 +42,13 @@ genome much larger than human needs proportionally more.
 | Segment table | yes | TSV describing the construct's parts (below) |
 | Annotation | no | GFF3 or GTF, for gene names |
 
+Given a FASTA, the run uses an index kept beside it (`genome.mmi` or
+`genome.fa.mmi`) instead of building one. It does this only when the index
+header shows the `map-ont` settings (k=15, w=10, no homopolymer compression)
+and the index is not older than the FASTA; otherwise it says why and builds
+its own into `mmi_cache`. Keep the FASTA, not the `.mmi`, as `genome` when you
+have both: the `.fai` gives contig lengths without loading the index.
+
 ### The segment table
 
 The construct is described once, as a table. Coordinates are 1-based and

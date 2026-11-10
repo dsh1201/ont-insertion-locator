@@ -22,7 +22,8 @@ output: results/MY_SAMPLE
 threads: 24
 
 # Where to keep built genome indexes, so other runs can share them.
-# Defaults to <output>/index.
+# Defaults to <output>/index. Not used when a map-ont index sits beside the
+# genome FASTA (genome.mmi or genome.fa.mmi); see the README.
 mmi_cache: null
 
 # Two tab-separated columns, annotation_contig<TAB>genome_contig, for when the

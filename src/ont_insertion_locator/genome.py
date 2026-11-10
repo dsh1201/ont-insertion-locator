@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import os
+import struct
 import subprocess
 from pathlib import Path
 
 from .construct import open_text
 from .sam import parse_header_contigs
-from .util import PipelineError, log, run_checked
+from .util import PipelineError, log, run_checked, warn
 
 
 def is_index(path: str) -> bool:
@@ -57,11 +58,68 @@ def genome_contigs(genome: str) -> dict[str, int]:
     return contigs
 
 
+# What `minimap2 -x map-ont` builds: k-mer size, window, no homopolymer
+# compression. An index built with other settings would silently change
+# every alignment, since minimap2 takes these from the index, not the preset.
+MAP_ONT_INDEX = {"k": 15, "w": 10, "hpc": False}
+
+
+def _index_settings(path: Path) -> dict | None:
+    """k, w and homopolymer compression from a .mmi header, or None if unreadable."""
+    try:
+        with open(path, "rb") as handle:
+            header = handle.read(24)
+    except OSError:
+        return None
+    if len(header) < 24 or header[:4] != b"MMI\x02":
+        return None
+    w, k, _bits, _sequences, flags = struct.unpack("<5I", header[4:24])
+    return {"k": k, "w": w, "hpc": bool(flags & 1)}
+
+
+def _index_beside(genome: str) -> str | None:
+    """A map-ont index kept next to the genome FASTA, if one can be trusted.
+
+    Looks for `genome.mmi` with the FASTA suffix replaced or appended. One built
+    with other settings, or older than the FASTA, is passed over with a warning.
+    """
+    fasta = Path(genome)
+    stem = fasta.name
+    for suffix in (".gz", ".fa", ".fasta", ".fna"):
+        if stem.endswith(suffix):
+            stem = stem[: -len(suffix)]
+    names = dict.fromkeys([f"{stem}.mmi", f"{fasta.name}.mmi"])
+    for candidate in (fasta.parent / name for name in names):
+        if not candidate.is_file():
+            continue
+        settings = _index_settings(candidate)
+        if settings != MAP_ONT_INDEX:
+            found = (
+                "an unreadable header"
+                if settings is None
+                else ", ".join(f"{key}={value}" for key, value in settings.items())
+            )
+            warn(
+                f"Not using {candidate}: built with {found}, not the map-ont "
+                "settings (k=15, w=10, hpc=False)"
+            )
+            continue
+        if candidate.stat().st_mtime < fasta.stat().st_mtime:
+            warn(f"Not using {candidate}: it is older than {fasta}")
+            continue
+        return str(candidate)
+    return None
+
+
 def genome_index(config: dict) -> str:
-    """Return a usable .mmi path, building and caching one when needed."""
+    """Return a usable .mmi path: the genome itself, one kept beside it, or a cached build."""
     genome = config["genome"]
     if is_index(genome):
         return genome
+    beside = _index_beside(genome)
+    if beside:
+        log(f"Using genome index {beside}")
+        return beside
     cache = Path(config["mmi_cache"] or Path(config["output"]) / "index")
     cache.mkdir(parents=True, exist_ok=True)
     stat = os.stat(genome)
