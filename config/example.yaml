@@ -70,7 +70,7 @@ annotation_options:
 
 plot:
   max_reads: 40             # reads drawn per site figure
-  flank: 3000
+  flank: 3000               # genome drawn each side, past the outermost breakpoint
 
 detect_anchor:
   min_identity: 80.0        # percent identity counted as genomic similarity

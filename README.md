@@ -184,6 +184,27 @@ vector. The anchor recalls reads from all of them, and `n_reads_with_payload`
 separates sites showing this construct's payload from those that do not. To
 attribute a site to a sibling, run that construct's own sequence and segments.
 
+### Site figures
+
+`site_<n>.png` draws each supporting read on the genome. Up to three panels sit
+side by side on one bp scale:
+
+- **Left and right genome panels**: the flanks at their real positions,
+  reaching `plot.flank` bp past the outermost breakpoint on that side. A dashed
+  line marks each breakpoint, labelled with its `breakpoint_id`. A notch at a
+  flank's outer end means the read carries on beyond what is drawn.
+- **Insert panel**: the construct has no genome coordinate, so each read's
+  insert is drawn in its own bp, from the left junction, or ending at the right
+  junction when the read has no left flank. Genome sequence lying inside the
+  insert, such as a fragment between copies or a stretch from another locus, is
+  hatched and labelled with where it comes from. A thin line runs under each
+  read, so sequence neither reference claimed shows as line alone.
+
+Every read is turned to the genome's forward strand, so an arrow pointing right
+is a segment in the genome's orientation and one pointing left is reversed.
+Reads are grouped by the breakpoints they support, named on the left, so each
+allele sits together. The lower panel counts construct copies per read.
+
 ### Output columns
 
 Genome and construct positions are 1-based. Positions along a read are 0-based
