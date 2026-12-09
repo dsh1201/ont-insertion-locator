@@ -435,6 +435,12 @@ def plot_site(
     note = primary.get("flags")
     if note:
         subtitle += f"  |  flags: {note}"
+    if view.apart:
+        # Said out loud: a breakpoint left off the genome panels is not lost.
+        subtitle += "  |  not on genome panels: " + ", ".join(
+            f"bp {r['breakpoint_id']} ({r['contig']}:{int(r['pos']):,})"
+            for r in view.apart
+        )
     first.set_title(subtitle, loc="left", fontsize=9, color=INK_SECOND, pad=22)
 
     handles = [

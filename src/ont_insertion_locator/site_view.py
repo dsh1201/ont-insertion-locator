@@ -81,6 +81,8 @@ class SiteView:
     hidden: int
     # (panel, x, breakpoint_id) for each breakpoint's guide line.
     guides: list[tuple[str, float, int]]
+    # Breakpoints of this site that lie outside every window, so have no guide.
+    apart: list[dict] = field(default_factory=list)
 
     @property
     def panels(self) -> list[str]:
@@ -93,12 +95,30 @@ class SiteView:
         return float(window.start), float(window.end)
 
 
+def _core(side_rows: list[dict], flank: int) -> list[dict]:
+    """The best-supported run of one side's breakpoints that fit one panel.
+
+    Breakpoints joined into a site by a shared read can lie megabases apart,
+    when a chimeric read links two loci. A window spanning both would squeeze
+    the real site to nothing, so breakpoints more than `flank` from their
+    neighbour start a new run, and the run with the most reads is kept.
+    """
+    ordered = sorted(side_rows, key=lambda r: int(r["pos"]))
+    runs: list[list[dict]] = [[ordered[0]]]
+    for row in ordered[1:]:
+        if int(row["pos"]) - int(runs[-1][-1]["pos_max"]) > flank:
+            runs.append([])
+        runs[-1].append(row)
+    return max(runs, key=lambda run: sum(int(r.get("n_reads") or 0) for r in run))
+
+
 def site_windows(breakpoints: list[dict], flank: int) -> dict[str, Window]:
     """The genome shown each side: `flank` bp beyond that side's outermost breakpoint.
 
     A left breakpoint's position is the last genomic base before the construct,
     so its boundary is at `pos`; a right one's is its first base, at `pos - 1`.
-    A side without breakpoints gets no panel.
+    A side without breakpoints gets no panel. Where a side's breakpoints are
+    far apart, only the best-supported run is shown (see `_core`).
     """
     pad = max(50, flank // 20)
     contig = str(breakpoints[0]["contig"])
@@ -107,6 +127,7 @@ def site_windows(breakpoints: list[dict], flank: int) -> dict[str, Window]:
     lefts = [r for r in breakpoints if r["genome_side"] == "left"]
     rights = [r for r in breakpoints if r["genome_side"] == "right"]
     if lefts:
+        lefts = _core(lefts, flank)
         end = max(int(r["pos_max"]) for r in lefts) + pad
         windows[LEFT] = Window(
             contig,
@@ -114,6 +135,7 @@ def site_windows(breakpoints: list[dict], flank: int) -> dict[str, Window]:
             min(end, length) if length else end,
         )
     if rights:
+        rights = _core(rights, flank)
         end = max(int(r["pos_max"]) - 1 for r in rights) + flank
         windows[RIGHT] = Window(
             contig,
@@ -388,10 +410,13 @@ def build_site_view(
     rows = [_row(draft, width, windows) for draft in drafts]
 
     guides: list[tuple[str, float, int]] = []
+    apart: list[dict] = []
     for bp in breakpoints:
         side = LEFT if bp["genome_side"] == "left" else RIGHT
-        if side not in windows:
-            continue
         x = int(bp["pos"]) if side == LEFT else int(bp["pos"]) - 1
+        window = windows.get(side)
+        if window is None or not window.start <= x <= window.end:
+            apart.append(bp)
+            continue
         guides.append((side, float(x), int(bp["breakpoint_id"])))
-    return SiteView(windows, width, rows, len(ordered) - len(shown), guides)
+    return SiteView(windows, width, rows, len(ordered) - len(shown), guides, apart)

@@ -150,6 +150,41 @@ class TestWindows:
         assert sorted(view.guides) == [(LEFT, 10_000.0, 1), (RIGHT, 10_000.0, 2)]
 
 
+class TestDistantBreakpoints:
+    """A chimeric read can tie a breakpoint megabases away into the same site."""
+
+    FAR = breakpoint(9, "left", 26_000_000)
+
+    def rows(self):
+        near = dict(breakpoint(1, "left", 10_000), n_reads=21)
+        far = dict(self.FAR, n_reads=1)
+        return [near, dict(breakpoint(2, "right", 10_001), n_reads=17), far]
+
+    def test_the_window_covers_the_supported_cluster_not_the_far_outlier(self):
+        windows = site_windows(self.rows(), FLANK_BP)
+        assert (windows[LEFT].start, windows[LEFT].end) == (7000, 10_000 + FLANK_BP // 20)
+
+    def test_the_best_supported_run_wins_wherever_it_lies(self):
+        rows = self.rows()
+        rows[0]["n_reads"], rows[2]["n_reads"] = 1, 5
+        windows = site_windows(rows, FLANK_BP)
+        assert windows[LEFT].start == 26_000_000 - FLANK_BP
+
+    def test_the_outlier_has_no_guide_and_is_listed_as_apart(self):
+        view = build_site_view(self.rows(), [], {}, FLANK_BP, 40)
+        assert sorted(g[2] for g in view.guides) == [1, 2]
+        assert [r["breakpoint_id"] for r in view.apart] == [9]
+
+    def test_breakpoints_within_a_flank_of_each_other_share_one_window(self):
+        rows = [
+            dict(breakpoint(1, "left", 10_000), n_reads=3),
+            dict(breakpoint(3, "left", 11_500), n_reads=2),
+        ]
+        windows = site_windows(rows, FLANK_BP)
+        assert windows[LEFT].start == 7000
+        assert windows[LEFT].end == 11_500 + FLANK_BP // 20
+
+
 class TestPlacement:
     def test_flanks_sit_at_their_genome_positions(self):
         view = build_site_view(SITE, [forward_read()], spanning(), FLANK_BP, 40)
